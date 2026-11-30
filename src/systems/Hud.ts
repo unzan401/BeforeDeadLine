@@ -48,6 +48,7 @@ export class Hud {
   private readonly rejectLabel = this.el('#btn-reject-label');
 
   private readonly tapeList = this.el('#tape-list');
+  private readonly mobTapeCount = this.el('#mob-tape-count');
   private readonly clearTapeBtn = this.el<HTMLButtonElement>('#btn-clear-tape');
 
   private readonly toastBanner = this.el('#toast-banner');
@@ -222,13 +223,13 @@ export class Hud {
     if (count === 0) {
       this.approveBtn.disabled = false;
       this.rejectBtn.disabled = false;
-      this.rejectLabel.textContent = '退回給 RD (請先勾選異常)';
+      this.rejectLabel.textContent = '退回 RD (請勾選異常)';
       this.verdictHint.textContent = '若以上規格全數符合，請蓋章「通過上線」。';
     } else {
       this.approveBtn.disabled = true;
       this.rejectBtn.disabled = false;
-      this.rejectLabel.textContent = `退回給 RD (已選 ${count} 項異常)`;
-      this.verdictHint.textContent = `已勾選 ${count} 項異常，請點擊「退回給 RD」或取消勾選後通過。`;
+      this.rejectLabel.textContent = `退回 RD (已選 ${count} 項)`;
+      this.verdictHint.textContent = `已勾選 ${count} 項異常，請點擊「退回 RD」或取消勾選後通過。`;
     }
   }
 
@@ -241,6 +242,7 @@ export class Hud {
   }
 
   updateTape(entries: TapeRecord[]): void {
+    this.mobTapeCount.textContent = entries.length > 0 ? `(${entries.length})` : '';
     this.tapeList.innerHTML = '';
     if (entries.length === 0) {
       const empty = document.createElement('li');

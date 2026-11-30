@@ -43,7 +43,7 @@
         <!-- Mobile Drawer Tabs -->
         <div id="mobile-tabs">
           <button type="button" class="mob-tab active" data-tab="spec">📋 規格審查單</button>
-          <button type="button" class="mob-tab" data-tab="tape">🧾 測試紙捲</button>
+          <button type="button" class="mob-tab" data-tab="tape">🧾 測試紙捲 <span id="mob-tape-count" class="mob-count"></span></button>
           <button type="button" id="btn-mob-collapse" class="mob-tab-toggle" aria-label="收合面板">▼</button>
         </div>
 
@@ -57,22 +57,24 @@
             <span id="spec-build-pill" class="build-pill">v0.1</span>
           </div>
 
-          <div class="slack-thread">
-            <div class="slack-msg pm">
-              <strong id="pm-sender">PM 阿凱：</strong>
-              <span id="pm-message"></span>
+          <div class="spec-scroll-area">
+            <div class="slack-thread">
+              <div class="slack-msg pm">
+                <strong id="pm-sender">PM 阿凱：</strong>
+                <span id="pm-message"></span>
+              </div>
+              <div class="slack-msg rd">
+                <strong>RD 小陳：</strong>
+                <span id="rd-message"></span>
+              </div>
             </div>
-            <div class="slack-msg rd">
-              <strong>RD 小陳：</strong>
-              <span id="rd-message"></span>
+
+            <div class="spec-hint-bar">
+              <span>請操作中央 3D 計算機測試；發現違規項目請勾選後退件：</span>
             </div>
-          </div>
 
-          <div class="spec-hint-bar">
-            <span>請直接點擊中央 3D 計算機測試；發現違規項目請勾選後退件：</span>
+            <ul id="spec-list" class="spec-list" role="group" aria-label="PM 規格項目清單"></ul>
           </div>
-
-          <ul id="spec-list" class="spec-list" role="group" aria-label="PM 規格項目清單"></ul>
 
           <div id="verdict-hint" class="verdict-hint">若以上規格全數符合，請按「通過上線」。</div>
 
@@ -83,7 +85,7 @@
             </button>
             <button id="btn-reject" type="button" class="stamp-btn reject">
               <span class="stamp-icon">✕</span>
-              <span id="btn-reject-label">退回給 RD (請先勾選異常)</span>
+              <span id="btn-reject-label">退回 RD (請勾選異常)</span>
             </button>
           </div>
         </aside>

@@ -69,7 +69,7 @@ test('renders a nonblank interactive 3D QA desk canvas and responds to input', a
   if (box) {
     const isMobile = testInfo.project.name.includes('mobile');
     const clickX = box.x + box.width * (isMobile ? 0.425 : 0.5);
-    const clickY = box.y + box.height * (isMobile ? 0.395 : 0.58);
+    const clickY = box.y + box.height * (isMobile ? 0.365 : 0.58);
     if (isMobile) {
       await page.touchscreen.tap(clickX, clickY);
     } else {

@@ -21,9 +21,9 @@ export class CameraRig {
     this.isMobile = width <= 760 || aspect < 0.9;
     if (this.isMobile) {
       // On narrow mobile screens, frame the entire 5-row 3D calculator cleanly
-      // in the upper half above the bottom drawer.
-      this.basePos.set(0.18, 4.65, 5.45);
-      this.baseTarget.set(0.18, -0.05, 0.35);
+      // between the single-row top bar and the 45vh bottom drawer.
+      this.basePos.set(0.18, 4.95, 5.75);
+      this.baseTarget.set(0.18, -0.35, 0.35);
       this.camera.fov = 48;
     } else {
       // On desktop, frame the entire raised 5-row calculator + stamps & dossier

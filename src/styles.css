@@ -204,6 +204,16 @@ body,
   border: 1px solid rgba(245, 186, 73, 0.45);
 }
 
+.spec-scroll-area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding-right: 2px;
+}
+
 .slack-thread {
   display: flex;
   flex-direction: column;
@@ -239,9 +249,6 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  overflow-y: auto;
-  flex: 1;
-  min-height: 80px;
 }
 
 .spec-item {
@@ -681,28 +688,47 @@ body,
 
 @media (max-width: 760px) {
   #hud-top {
-    top: max(8px, env(safe-area-inset-top));
+    top: max(6px, env(safe-area-inset-top));
     left: max(8px, env(safe-area-inset-left));
     right: max(8px, env(safe-area-inset-right));
-    align-items: flex-start;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .hud-cluster {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
   }
 
   .hud-badge {
-    min-width: 72px;
-    padding: 4px 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 4px 6px;
   }
 
   .hud-label {
-    font-size: 0.58rem;
+    font-size: 0.54rem;
+    white-space: nowrap;
   }
 
   .hud-val {
-    font-size: 0.78rem;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-actions {
+    gap: 4px;
+    flex-shrink: 0;
   }
 
   .icon-btn {
-    min-width: 36px;
-    height: 36px;
+    min-width: 34px;
+    height: 34px;
+    font-size: 0.88rem;
   }
 
   #qa-workspace {
@@ -712,7 +738,7 @@ body,
     bottom: max(8px, env(safe-area-inset-bottom));
     flex-direction: column;
     justify-content: flex-end;
-    max-height: 40vh;
+    max-height: 45vh;
   }
 
   #mobile-tabs {
@@ -724,7 +750,7 @@ body,
 
   .mob-tab,
   .mob-tab-toggle {
-    min-height: 36px;
+    min-height: 38px;
     padding: 6px 12px;
     border-radius: 4px 4px 0 0;
     border: 1px solid var(--panel-border);
@@ -739,15 +765,49 @@ body,
     border-color: var(--amber);
   }
 
+  .mob-count {
+    color: var(--green);
+    font-weight: 900;
+  }
+
   .mob-tab-toggle {
     margin-left: auto;
+    min-width: 40px;
     color: var(--text);
   }
 
   #spec-panel,
   #tape-panel {
     width: 100%;
-    max-height: calc(40vh - 42px);
+    padding: 9px 10px;
+    gap: 6px;
+    max-height: calc(45vh - 44px);
+  }
+
+  #spec-panel .panel-header {
+    padding-bottom: 5px;
+  }
+
+  #spec-panel .panel-eyebrow {
+    display: none;
+  }
+
+  #spec-panel h2 {
+    font-size: 0.9rem;
+  }
+
+  .slack-msg {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+
+  .spec-item {
+    padding: 7px 8px;
+  }
+
+  .verdict-hint {
+    display: none;
   }
 
   #qa-workspace.mob-collapsed #spec-panel,
@@ -765,6 +825,15 @@ body,
 
   .verdict-actions {
     grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .stamp-btn {
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 0.76rem;
+    gap: 5px;
   }
 
   .rule-strip,
