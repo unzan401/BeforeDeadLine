@@ -590,6 +590,154 @@ body,
 }
 
 /* ==========================================================================
+   2D Minesweeper App inside Device Stage
+   ========================================================================== */
+.ms-app {
+  position: relative;
+  background: #141922;
+  border-radius: 14px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: Consolas, monospace;
+  font-size: 0.68rem;
+  color: #93c5fd;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(147, 197, 253, 0.2);
+}
+
+.ms-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #0d1218;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ms-counter {
+  font-family: Consolas, monospace;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #fca5a5;
+  min-width: 58px;
+}
+
+.ms-reset-btn,
+.ms-mode-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #232b38;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ms-reset-btn {
+  font-size: 1.15rem;
+  min-width: 44px;
+}
+
+.ms-mode-btn.is-flag-mode {
+  background: #9a3412;
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.ms-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: rgba(38, 16, 20, 0.94);
+  border: 1px solid rgba(235, 87, 77, 0.8);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  color: #fca5a5;
+  font-family: Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ms-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.ms-cell {
+  aspect-ratio: 1;
+  min-height: 36px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom-width: 3px;
+  background: #3a4454;
+  color: #ffffff;
+  font-family: Consolas, monospace;
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  user-select: none;
+}
+
+.ms-cell:hover:not(.is-revealed) {
+  filter: brightness(1.12);
+}
+
+.ms-cell.is-revealed {
+  background: #1b222c;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-bottom-width: 1px;
+  cursor: default;
+}
+
+.ms-cell.is-mine {
+  background: #7f1d1d;
+  border-color: #ef4444;
+}
+
+.ms-cell.is-error {
+  color: #ff6b6b;
+  font-size: 0.72rem;
+}
+
+.ms-cell.is-flagged {
+  background: #334155;
+  border-color: #f59e0b;
+}
+
+.ms-cell.n-1 { color: #60a5fa; }
+.ms-cell.n-2 { color: #4ade80; }
+.ms-cell.n-3 { color: #f87171; }
+.ms-cell.n-4 { color: #c084fc; }
+.ms-cell.n-5 { color: #fb923c; }
+.ms-cell.n-6 { color: #2dd4bf; }
+.ms-cell.n-7 { color: #f472b6; }
+.ms-cell.n-8 { color: #e5e7eb; }
+
+/* ==========================================================================
    Right Panel: QA Test Tape
    ========================================================================== */
 .mini-btn {
@@ -1177,6 +1325,27 @@ body,
     font-size: 0.96rem;
   }
 
+  .ms-app {
+    padding: 6px;
+    gap: 4px;
+  }
+
+  .ms-header {
+    padding: 4px 6px;
+  }
+
+  .ms-grid {
+    width: 100%;
+    max-width: 236px;
+    margin: 0 auto;
+    gap: 3px;
+  }
+
+  .ms-cell {
+    min-height: 28px;
+    font-size: 0.84rem;
+  }
+
   /* Bottom Drawer sits cleanly below all 5 rows of the 2D device */
   #mobile-tabs {
     order: 2;
@@ -1192,7 +1361,11 @@ body,
     width: 100%;
     padding: 7px 10px;
     gap: 5px;
-    max-height: 33vh;
+    height: calc(100vh - var(--device-height, 360px) - 104px);
+    height: calc(100dvh - var(--device-height, 360px) - 104px);
+    max-height: calc(100vh - var(--device-height, 360px) - 104px);
+    max-height: calc(100dvh - var(--device-height, 360px) - 104px);
+    min-height: 140px;
   }
 
   .mob-tab,
@@ -1247,6 +1420,7 @@ body,
   #qa-workspace.mob-expanded #spec-panel,
   #qa-workspace.mob-expanded #tape-panel {
     flex: 1;
+    height: auto;
     max-height: none;
   }
 

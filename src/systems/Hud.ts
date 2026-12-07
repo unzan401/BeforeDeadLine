@@ -37,6 +37,7 @@ export class Hud {
   private readonly menuBtn = this.el<HTMLButtonElement>('#btn-menu');
 
   private readonly workspace = this.el('#qa-workspace');
+  private readonly deviceStage = this.el('#device-stage');
   private readonly specSprintTitle = this.el('#spec-sprint-title');
   private readonly specBuildPill = this.el('#spec-build-pill');
   private readonly pmSender = this.el('#pm-sender');
@@ -86,6 +87,7 @@ export class Hud {
   private readonly retryLevelBtn = this.el<HTMLButtonElement>('#btn-retry-level');
   private readonly restartAllBtn = this.el<HTMLButtonElement>('#btn-restart-all');
 
+  private readonly victoryLead = this.el('#victory-victory-lead');
   private readonly victoryGrade = this.el('#victory-grade');
   private readonly victoryRejects = this.el('#victory-rejects');
   private readonly victoryMistakes = this.el('#victory-mistakes');
@@ -103,6 +105,7 @@ export class Hud {
   private totalSpecCount = 0;
   private toastTimeout: number | null = null;
   private isHelpOpen = false;
+  private deviceResizeObserver: ResizeObserver | null = null;
 
   constructor(private readonly callbacks: HudCallbacks) {
     this.workspace.dataset.mobTab = 'spec';
@@ -147,6 +150,30 @@ export class Hud {
       const nextCollapsed = !this.workspace.classList.contains('mob-collapsed');
       this.setMobileCollapsed(nextCollapsed);
     });
+
+    this.observeDeviceHeight();
+    window.addEventListener('resize', () => this.syncDeviceHeight());
+  }
+
+  /** Measures the mounted 2D app bezel height (x px) so mobile drawer height = 100dvh - x - C. */
+  observeDeviceHeight(): void {
+    this.deviceResizeObserver?.disconnect();
+    const bezel = this.deviceStage.querySelector<HTMLElement>('.device-bezel');
+    if (!bezel) return;
+    this.syncDeviceHeight();
+    if (typeof ResizeObserver !== 'undefined') {
+      this.deviceResizeObserver = new ResizeObserver(() => this.syncDeviceHeight());
+      this.deviceResizeObserver.observe(bezel);
+    }
+  }
+
+  syncDeviceHeight(): void {
+    const bezel = this.deviceStage.querySelector<HTMLElement>('.device-bezel');
+    if (!bezel) return;
+    const rect = bezel.getBoundingClientRect();
+    if (rect.height > 0) {
+      this.workspace.style.setProperty('--device-height', `${Math.ceil(rect.height)}px`);
+    }
   }
 
   /** Kept for device-interaction hook compatibility; mobile drawer only collapses manually. */
@@ -243,6 +270,7 @@ export class Hud {
 
     // Reset mobile collapse state when a new build arrives so player sees the new spec
     this.setMobileCollapsed(false);
+    this.observeDeviceHeight();
 
     this.productEl.textContent = product.name;
     this.sprintEl.textContent = `DAY ${level.levelNumber}/${totalLevels}`;
@@ -433,9 +461,10 @@ export class Hud {
     this.showOnlyModal(this.modalGameOver);
   }
 
-  showVictory(totalRejects: number, totalMistakes: number): void {
+  showVictory(product: ProductDefinition, totalRejects: number, totalMistakes: number): void {
     this.hideToast();
     this.hideStampPopup();
+    this.victoryLead.textContent = `在無數個 NaN、undefined 與深夜回歸 Bug 之中，你成功守護了公司的「${product.name}」準時上架！`;
     const grade = totalMistakes === 0 ? 'S (傳說 QA)' : totalMistakes <= 1 ? 'A (王牌守門員)' : totalMistakes <= 3 ? 'B (合格上線)' : 'C (驚險過關)';
     this.victoryGrade.textContent = grade;
     this.victoryRejects.textContent = `${totalRejects} 版`;

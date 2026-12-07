@@ -1,4 +1,5 @@
 import { LEVELS, type LevelDefinition } from './levels';
+import { MINESWEEPER_LEVELS } from './minesweeperLevels';
 
 export interface ProductDefinition {
   id: string;
@@ -16,18 +17,18 @@ export const PRODUCTS: ProductDefinition[] = [
     name: '極簡計算機',
     englishName: 'Calc-OS',
     icon: '🧮',
-    tagline: '公司第一個產品！PM 只要它長得像計算機，RD 說規格沒寫就回 NaN。',
+    tagline: '第一個產品！PM 只要它長得像計算機，RD 說規格沒寫就回 NaN。',
     status: 'available',
     levels: LEVELS,
   },
   {
-    id: 'todolist',
-    name: '待辦清單',
-    englishName: 'Todo-Flow',
-    icon: '📝',
-    tagline: '第二個產品企劃中：據說 RD 打算把「刪除任務」做成永久刪除帳號。',
-    status: 'coming_soon',
-    levels: [],
+    id: 'minesweeper',
+    name: '經典踩地雷',
+    englishName: 'Mine-Sweep',
+    icon: '💣',
+    tagline: '第二個產品！6×6 棋盤、插旗標記與連鎖展開，小心首步就踩雷！',
+    status: 'available',
+    levels: MINESWEEPER_LEVELS,
   },
   {
     id: 'pomodoro',

@@ -61,7 +61,8 @@ test('renders 3D desk backdrop, 2D app UI, 3-state specs, and mobile auto-shrink
 
   // Product lineup visible on title screen
   await expect(page.locator('[data-product-id="calculator"]')).toBeVisible();
-  await expect(page.locator('[data-product-id="todolist"]')).toBeDisabled();
+  await expect(page.locator('[data-product-id="minesweeper"]')).toBeEnabled();
+  await expect(page.locator('[data-product-id="pomodoro"]')).toBeDisabled();
 
   // Start Day 1
   await page.locator('#btn-start-game').click();

@@ -9,9 +9,11 @@ import { CameraRig } from '../systems/CameraRig';
 import { DebugTools, type DebugTuning } from '../systems/DebugTools';
 import { Hud, type TapeRecord } from '../systems/Hud';
 import { CalculatorAppView } from '../ui/CalculatorAppView';
+import { MinesweeperAppView } from '../ui/MinesweeperAppView';
 import { createSeededRandom } from '../utils/random';
 import { ShakeRig, TweenManager } from './FeelSystem';
 import type { BuildDefinition, CalcInstance, CalcKeyId, LevelDefinition } from './levels';
+import { MINESWEEPER_ENGINES, type MineActionResult, type MineInstance } from './minesweeperLevels';
 import { PRODUCTS, type ProductDefinition } from './products';
 
 type GamePhase = 'title' | 'playing' | 'stamping' | 'level-clear' | 'gameover' | 'victory';
@@ -56,7 +58,9 @@ export class Game {
   private readonly tweens = new TweenManager();
   private readonly shakeRig = new ShakeRig();
   private readonly hud: Hud;
-  private readonly calcApp: CalculatorAppView;
+  private readonly deviceStage: HTMLElement;
+  private calcApp: CalculatorAppView | null = null;
+  private mineApp: MinesweeperAppView | null = null;
   private readonly debugTools: DebugTools;
   private readonly loop: Loop;
 
@@ -86,6 +90,7 @@ export class Game {
   private reducedMotion = false;
 
   private activeCalc: CalcInstance | null = null;
+  private activeMine: MineInstance | null = null;
   private activeTape: TapeRecord[] = [];
   private pendingExprStart = '';
   private pendingTransitionTimer: number | null = null;
@@ -117,18 +122,8 @@ export class Game {
 
     const deviceStage = document.querySelector<HTMLElement>('#device-stage');
     if (!deviceStage) throw new Error('Missing #device-stage element.');
-    this.calcApp = new CalculatorAppView(
-      deviceStage,
-      (key) => {
-        void this.audio.unlock();
-        if (this.phase === 'playing') {
-          this.triggerCalculatorKey(key);
-        }
-      },
-      () => {
-        this.hud.handleDeviceInteraction();
-      },
-    );
+    this.deviceStage = deviceStage;
+    this.mountProductView();
 
     this.debugTools = new DebugTools(this.tuning, () => {
       this.deskKit.lampLight.intensity = this.tuning.lampIntensity;
@@ -209,8 +204,60 @@ export class Game {
     this.cameraRig.setPointerParallax(ndcX, ndcY);
   };
 
+  private mountProductView(): void {
+    this.calcApp = null;
+    this.mineApp = null;
+    if (this.currentProduct.id === 'minesweeper') {
+      this.mineApp = new MinesweeperAppView(
+        this.deviceStage,
+        (row, col) => {
+          void this.audio.unlock();
+          if (this.phase === 'playing' && this.activeMine) {
+            this.handleMineAction(this.activeMine.reveal(row, col));
+          }
+        },
+        (row, col) => {
+          void this.audio.unlock();
+          if (this.phase === 'playing' && this.activeMine) {
+            this.handleMineAction(this.activeMine.toggleFlag(row, col));
+          }
+        },
+        () => {
+          void this.audio.unlock();
+          if (this.phase === 'playing' && this.activeMine) {
+            const state = this.activeMine.reset();
+            this.mineApp?.renderState(state);
+            this.audio.keyClick(1, false);
+            this.recordTape('點擊 [🙂] 重置', '新開一局', false);
+            this.publishDiagnostics();
+          }
+        },
+      );
+    } else {
+      this.calcApp = new CalculatorAppView(
+        this.deviceStage,
+        (key) => {
+          void this.audio.unlock();
+          if (this.phase === 'playing') {
+            this.triggerCalculatorKey(key);
+          }
+        },
+        () => {
+          this.hud.handleDeviceInteraction();
+        },
+      );
+    }
+  }
+
+  private handleMineAction(res: MineActionResult): void {
+    this.mineApp?.applyResult(res);
+    this.audio.keyClick(res.isError ? 0 : 2, res.isError);
+    this.recordTape(res.tapeExpression, res.tapeOutput, res.isError);
+    this.publishDiagnostics();
+  }
+
   private readonly onKeyDown = (e: KeyboardEvent): void => {
-    if (this.phase !== 'playing') return;
+    if (this.phase !== 'playing' || this.currentProduct.id !== 'calculator') return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
@@ -218,7 +265,7 @@ export class Game {
     if (!mapped) return;
     e.preventDefault();
     void this.audio.unlock();
-    this.calcApp.pulseKey(mapped);
+    this.calcApp?.pulseKey(mapped);
     this.triggerCalculatorKey(mapped);
   };
 
@@ -227,7 +274,7 @@ export class Game {
     const prevDisplay = this.activeCalc.getState().display;
     const nextState = this.activeCalc.press(key);
 
-    this.calcApp.setScreenState(nextState);
+    this.calcApp?.setScreenState(nextState);
     const pitchShift = key >= '0' && key <= '9' ? Number(key) * 0.25 : 2.5;
     this.audio.keyClick(pitchShift, nextState.isError);
 
@@ -278,7 +325,11 @@ export class Game {
 
   private startProductLevel(productId: string, levelIdx: number, resetStats: boolean): void {
     const found = PRODUCTS.find((p) => p.id === productId && p.status === 'available');
-    if (found) this.currentProduct = found;
+    if (found) {
+      const changed = found.id !== this.currentProduct.id;
+      this.currentProduct = found;
+      if (changed) this.mountProductView();
+    }
 
     this.clearPendingTransition();
     if (resetStats) {
@@ -302,8 +353,19 @@ export class Game {
   private loadPreviewBuild(levelIdx: number, buildIdx: number): void {
     const level = this.currentProduct.levels[levelIdx];
     const build = level.builds[buildIdx];
-    this.activeCalc = build.createCalculator();
-    this.calcApp.setScreenState(this.activeCalc.getState());
+    if (this.currentProduct.id === 'minesweeper') {
+      const factory = MINESWEEPER_ENGINES.get(build.id);
+      this.activeMine = factory ? factory() : null;
+      this.activeCalc = null;
+      if (this.activeMine && this.mineApp) {
+        this.mineApp.resetMode();
+        this.mineApp.renderState(this.activeMine.getState());
+      }
+    } else {
+      this.activeCalc = build.createCalculator();
+      this.activeMine = null;
+      this.calcApp?.setScreenState(this.activeCalc.getState());
+    }
     this.deskKit.updateDossier({
       sprintTitle: level.sprintName,
       buildVersion: build.version,
@@ -319,11 +381,22 @@ export class Game {
     const build = this.getCurrentBuild();
 
     this.phase = 'playing';
-    this.activeCalc = build.createCalculator();
     this.activeTape = [];
     this.pendingExprStart = '';
 
-    this.calcApp.setScreenState(this.activeCalc.getState());
+    if (this.currentProduct.id === 'minesweeper') {
+      const factory = MINESWEEPER_ENGINES.get(build.id);
+      this.activeMine = factory ? factory() : null;
+      this.activeCalc = null;
+      if (this.activeMine && this.mineApp) {
+        this.mineApp.resetMode();
+        this.mineApp.renderState(this.activeMine.getState());
+      }
+    } else {
+      this.activeCalc = build.createCalculator();
+      this.activeMine = null;
+      this.calcApp?.setScreenState(this.activeCalc.getState());
+    }
     this.deskKit.updateDossier({
       sprintTitle: level.sprintName,
       buildVersion: build.version,
@@ -457,7 +530,7 @@ export class Game {
     this.audio.levelClear();
     if (this.levelIndex >= this.currentProduct.levels.length - 1) {
       this.phase = 'victory';
-      this.hud.showVictory(this.totalRejects, this.totalMistakes);
+      this.hud.showVictory(this.currentProduct, this.totalRejects, this.totalMistakes);
     } else {
       this.phase = 'level-clear';
       this.hud.showLevelClear(level, this.kpi, MAX_KPI, this.levelCaughtCount, this.levelElapsed);
@@ -530,11 +603,13 @@ export class Game {
           this.levelCaughtCount = 1;
           this.phase = 'level-clear';
           this.hud.showLevelClear(this.currentProduct.levels[0], this.kpi, MAX_KPI, 1, 24);
+        } else if (name === 'minesweeper-1') {
+          this.startProductLevel('minesweeper', 0, true);
         } else if (name === 'victory') {
           this.startProductLevel('calculator', 3, true);
           this.totalRejects = 5;
           this.phase = 'victory';
-          this.hud.showVictory(5, 0);
+          this.hud.showVictory(this.currentProduct, 5, 0);
         } else if (name === 'gameover') {
           this.startProductLevel('calculator', 0, true);
           this.kpi = 0;
