@@ -44,7 +44,7 @@ async function sampleCanvas(page: import('@playwright/test').Page): Promise<Canv
   };
 }
 
-test('renders a nonblank interactive 3D QA desk canvas and responds to input', async ({ page }, testInfo) => {
+test('renders 3D desk backdrop, 2D app UI, 3-state specs, and mobile auto-shrink', async ({ page }, testInfo) => {
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on('console', (message) => {
@@ -59,38 +59,48 @@ test('renders a nonblank interactive 3D QA desk canvas and responds to input', a
   const sample = await sampleCanvas(page);
   expect(sample, JSON.stringify(sample)).toMatchObject({ ok: true });
 
-  // Enter Day 1 gameplay
+  // Product lineup visible on title screen
+  await expect(page.locator('[data-product-id="calculator"]')).toBeVisible();
+  await expect(page.locator('[data-product-id="todolist"]')).toBeDisabled();
+
+  // Start Day 1
   await page.locator('#btn-start-game').click();
   await expect(page.locator('#qa-workspace')).toBeVisible();
+  await expect(page.locator('#btn-approve')).toBeDisabled();
 
-  // Exercise 3D calculator directly via canvas raycast click on key '5'
-  const box = await page.locator('#game-canvas').boundingBox();
-  expect(box).not.toBeNull();
-  if (box) {
-    const isMobile = testInfo.project.name.includes('mobile');
-    const clickX = box.x + box.width * (isMobile ? 0.425 : 0.5);
-    const clickY = box.y + box.height * (isMobile ? 0.365 : 0.58);
-    if (isMobile) {
-      await page.touchscreen.tap(clickX, clickY);
-    } else {
-      await page.mouse.click(clickX, clickY);
-    }
-    await expect
-      .poll(async () => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__?.screenDisplay ?? '0'))
-      .toBe('5');
+  // Click 2D calculator key '5'
+  await page.locator('[data-calc-key="5"]').click();
+  await expect(page.locator('#calc-2d-display')).toHaveText('5');
+
+  const isMobile = testInfo.project.name.includes('mobile');
+  if (isMobile) {
+    // Tapping the 2D tablet keeps the spec drawer open until user clicks collapse
+    await expect(page.locator('#qa-workspace')).not.toHaveClass(/mob-collapsed/);
+
+    // Explicit collapse / restore via button
+    await page.locator('#btn-mob-collapse').click();
+    await expect(page.locator('#qa-workspace')).toHaveClass(/mob-collapsed/);
+    await page.locator('#btn-mob-collapse').click();
+    await expect(page.locator('#qa-workspace')).not.toHaveClass(/mob-collapsed/);
+
+    // Expand spec drawer to max height so player can read all items without scrolling
+    await page.locator('#btn-mob-expand').click();
+    await expect(page.locator('#qa-workspace')).toHaveClass(/mob-expanded/);
+    await page.locator('#btn-mob-expand').click();
+    await expect(page.locator('#qa-workspace')).not.toHaveClass(/mob-expanded/);
   }
 
-  // Reset run cleanly via menu so Build v0.1 starts from '0', then test 1 + 1 =
-  await page.locator('#btn-menu').click();
-  await page.locator('#btn-start-game').click();
-  await page.keyboard.press('1');
-  await page.keyboard.press('+');
-  await page.keyboard.press('1');
-  await page.keyboard.press('Enter');
+  // Test 3-state cycle on SPEC-101: none -> pass -> fail -> none
+  const row101 = page.locator('#spec-row-SPEC-101');
+  await row101.click();
+  await expect(row101).toHaveClass(/state-pass/);
+  await row101.click();
+  await expect(row101).toHaveClass(/state-fail/);
+  await row101.click();
+  await expect(row101).toHaveClass(/state-none/);
 
-  await expect
-    .poll(async () => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__?.screenDisplay ?? ''))
-    .toBe('11');
+  // Approve stays disabled until ALL items are marked pass
+  await expect(page.locator('#btn-approve')).toBeDisabled();
 
   const screenshot = await page.screenshot({ fullPage: true });
   await testInfo.attach(`${testInfo.project.name}-active-play`, {

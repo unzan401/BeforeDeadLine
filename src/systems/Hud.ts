@@ -1,4 +1,7 @@
 import type { BuildDefinition, LevelDefinition } from '../game/levels';
+import { PRODUCTS, type ProductDefinition } from '../game/products';
+
+export type SpecCheckState = 'none' | 'pass' | 'fail';
 
 export interface TapeRecord {
   expression: string;
@@ -7,15 +10,13 @@ export interface TapeRecord {
 }
 
 export interface HudCallbacks {
-  onStartLevel: (levelIndex: number) => void;
-  onSelectLevelChip: (levelIndex: number) => void;
+  onStartLevel: (productId: string, levelIndex: number) => void;
   onApprove: () => void;
-  onReject: (checkedSpecIds: string[]) => void;
+  onReject: (failedSpecIds: string[]) => void;
   onNextLevel: () => void;
   onRetryLevel: () => void;
   onRestartAll: () => void;
   onOpenMenu: () => void;
-  onToggleMute: () => boolean;
   onClearTape: () => void;
 }
 
@@ -27,11 +28,11 @@ function formatTime(seconds: number): string {
 }
 
 export class Hud {
+  private readonly productEl = this.el('#hud-product');
   private readonly sprintEl = this.el('#hud-sprint');
   private readonly buildEl = this.el('#hud-build');
   private readonly kpiEl = this.el('#hud-kpi');
   private readonly timerEl = this.el('#hud-timer');
-  private readonly muteBtn = this.el<HTMLButtonElement>('#btn-mute');
   private readonly helpBtn = this.el<HTMLButtonElement>('#btn-help');
   private readonly menuBtn = this.el<HTMLButtonElement>('#btn-menu');
 
@@ -51,6 +52,11 @@ export class Hud {
   private readonly mobTapeCount = this.el('#mob-tape-count');
   private readonly clearTapeBtn = this.el<HTMLButtonElement>('#btn-clear-tape');
 
+  private readonly stampPopup = this.el('#stamp-popup');
+  private readonly stampTicketBuild = this.el('#stamp-ticket-build');
+  private readonly stampTicketSprint = this.el('#stamp-ticket-sprint');
+  private readonly stampMark = this.el('#stamp-mark');
+
   private readonly toastBanner = this.el('#toast-banner');
   private readonly toastBadge = this.el('#toast-badge');
   private readonly toastTitle = this.el('#toast-title');
@@ -64,8 +70,9 @@ export class Hud {
   private readonly modalVictory = this.el('#modal-victory');
   private readonly modalHelp = this.el('#modal-help');
 
+  private readonly productListEl = this.el('#product-list');
+  private readonly levelSelectRow = this.el('#level-select-row');
   private readonly startGameBtn = this.el<HTMLButtonElement>('#btn-start-game');
-  private readonly levelChips = Array.from(document.querySelectorAll<HTMLButtonElement>('.level-chip'));
 
   private readonly clearTitle = this.el('#clear-title');
   private readonly clearMessage = this.el('#clear-message');
@@ -87,30 +94,27 @@ export class Hud {
 
   private readonly closeHelpBtn = this.el<HTMLButtonElement>('#btn-close-help');
   private readonly mobTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.mob-tab'));
+  private readonly mobExpandBtn = this.el<HTMLButtonElement>('#btn-mob-expand');
   private readonly mobCollapseBtn = this.el<HTMLButtonElement>('#btn-mob-collapse');
 
+  private selectedProduct: ProductDefinition = PRODUCTS[0];
   private selectedLevel = 0;
-  private checkedSpecs = new Set<string>();
+  private specStates = new Map<string, SpecCheckState>();
+  private totalSpecCount = 0;
   private toastTimeout: number | null = null;
   private isHelpOpen = false;
 
   constructor(private readonly callbacks: HudCallbacks) {
     this.workspace.dataset.mobTab = 'spec';
+    this.renderProductList();
+    this.renderLevelChips();
 
-    this.levelChips.forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const idx = Number(chip.dataset.level ?? 0);
-        this.setSelectedLevel(idx);
-        this.callbacks.onSelectLevelChip(idx);
-      });
+    this.startGameBtn.addEventListener('click', () => {
+      this.callbacks.onStartLevel(this.selectedProduct.id, this.selectedLevel);
     });
-
-    this.setSelectedLevel(0);
-
-    this.startGameBtn.addEventListener('click', () => this.callbacks.onStartLevel(this.selectedLevel));
     this.approveBtn.addEventListener('click', () => this.callbacks.onApprove());
     this.rejectBtn.addEventListener('click', () => {
-      this.callbacks.onReject(Array.from(this.checkedSpecs));
+      this.callbacks.onReject(this.getFailedSpecIds());
     });
     this.nextLevelBtn.addEventListener('click', () => this.callbacks.onNextLevel());
     this.clearMenuBtn.addEventListener('click', () => this.callbacks.onOpenMenu());
@@ -122,11 +126,6 @@ export class Hud {
     this.clearTapeBtn.addEventListener('click', () => this.callbacks.onClearTape());
     this.toastCloseBtn.addEventListener('click', () => this.hideToast());
 
-    this.muteBtn.addEventListener('click', () => {
-      const muted = this.callbacks.onToggleMute();
-      this.muteBtn.textContent = muted ? '🔇' : '🔊';
-    });
-
     this.helpBtn.addEventListener('click', () => this.openHelp());
     this.closeHelpBtn.addEventListener('click', () => this.closeHelp());
 
@@ -134,36 +133,118 @@ export class Hud {
       tab.addEventListener('click', () => {
         const target = tab.dataset.tab ?? 'spec';
         this.workspace.dataset.mobTab = target;
-        this.workspace.classList.remove('mob-collapsed');
-        this.mobCollapseBtn.textContent = '▼';
+        this.setMobileCollapsed(false);
         this.mobTabs.forEach((t) => t.classList.toggle('active', t === tab));
       });
     });
 
+    this.mobExpandBtn.addEventListener('click', () => {
+      const nextExpanded = !this.workspace.classList.contains('mob-expanded');
+      this.setMobileExpanded(nextExpanded);
+    });
+
     this.mobCollapseBtn.addEventListener('click', () => {
-      const collapsed = this.workspace.classList.toggle('mob-collapsed');
-      this.mobCollapseBtn.textContent = collapsed ? '▲' : '▼';
+      const nextCollapsed = !this.workspace.classList.contains('mob-collapsed');
+      this.setMobileCollapsed(nextCollapsed);
     });
   }
 
-  private setSelectedLevel(idx: number): void {
-    this.selectedLevel = idx;
-    this.levelChips.forEach((chip, i) => chip.classList.toggle('active', i === idx));
-    this.startGameBtn.textContent = `開始今日審查值班 (Day ${idx + 1})`;
+  /** Kept for device-interaction hook compatibility; mobile drawer only collapses manually. */
+  handleDeviceInteraction(): void {}
+
+  isMobileDrawerCollapsed(): boolean {
+    return this.workspace.classList.contains('mob-collapsed');
+  }
+
+  private setMobileExpanded(expanded: boolean): void {
+    this.workspace.classList.toggle('mob-expanded', expanded);
+    this.mobExpandBtn.classList.toggle('is-expanded', expanded);
+    this.mobExpandBtn.setAttribute('aria-pressed', String(expanded));
+    this.mobExpandBtn.textContent = expanded ? '⤡' : '⤢';
+    if (expanded) {
+      this.workspace.classList.remove('mob-collapsed');
+      this.mobCollapseBtn.textContent = '▼';
+    }
+  }
+
+  private setMobileCollapsed(collapsed: boolean): void {
+    this.workspace.classList.toggle('mob-collapsed', collapsed);
+    this.mobCollapseBtn.textContent = collapsed ? '▲' : '▼';
+    if (collapsed) {
+      this.setMobileExpanded(false);
+    }
+  }
+
+  private renderProductList(): void {
+    this.productListEl.innerHTML = '';
+    for (const product of PRODUCTS) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      const isAvailable = product.status === 'available';
+      card.className = `product-card${this.selectedProduct.id === product.id ? ' active' : ''}${isAvailable ? '' : ' disabled'}`;
+      card.disabled = !isAvailable;
+      card.dataset.productId = product.id;
+      card.innerHTML = `
+        <div class="product-card-top">
+          <span class="product-icon">${product.icon}</span>
+          <span class="product-status">${isAvailable ? '可審查' : '開發中'}</span>
+        </div>
+        <div class="product-name">${product.name}</div>
+        <div class="product-desc">${product.tagline}</div>
+      `;
+      if (isAvailable) {
+        card.addEventListener('click', () => {
+          this.selectedProduct = product;
+          this.selectedLevel = 0;
+          this.renderProductList();
+          this.renderLevelChips();
+        });
+      }
+      this.productListEl.appendChild(card);
+    }
+  }
+
+  private renderLevelChips(): void {
+    this.levelSelectRow.innerHTML = '';
+    this.selectedProduct.levels.forEach((lvl, idx) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `level-chip${idx === this.selectedLevel ? ' active' : ''}`;
+      chip.dataset.level = String(idx);
+      chip.textContent = `Day ${lvl.levelNumber} · ${lvl.sprintName.split('·')[1]?.trim() ?? lvl.sprintName}`;
+      chip.addEventListener('click', () => {
+        this.selectedLevel = idx;
+        this.renderLevelChips();
+      });
+      this.levelSelectRow.appendChild(chip);
+    });
+    this.startGameBtn.textContent = `開始審查 ${this.selectedProduct.name} (Day ${this.selectedLevel + 1})`;
   }
 
   showTitle(): void {
     this.workspace.hidden = true;
+    this.stampPopup.hidden = true;
     this.hideToast();
     this.showOnlyModal(this.modalTitle);
   }
 
-  showGameplay(level: LevelDefinition, build: BuildDefinition, totalLevels: number): void {
+  showGameplay(
+    product: ProductDefinition,
+    level: LevelDefinition,
+    build: BuildDefinition,
+    totalLevels: number,
+  ): void {
     this.modalBackdrop.hidden = true;
+    this.stampPopup.hidden = true;
     this.workspace.hidden = false;
     this.isHelpOpen = false;
-    this.checkedSpecs.clear();
+    this.specStates.clear();
+    this.totalSpecCount = level.specs.length;
 
+    // Reset mobile collapse state when a new build arrives so player sees the new spec
+    this.setMobileCollapsed(false);
+
+    this.productEl.textContent = product.name;
     this.sprintEl.textContent = `DAY ${level.levelNumber}/${totalLevels}`;
     this.buildEl.textContent = build.version;
     this.specSprintTitle.textContent = level.sprintName;
@@ -174,13 +255,16 @@ export class Hud {
 
     this.specList.innerHTML = '';
     for (const spec of level.specs) {
+      this.specStates.set(spec.id, 'none');
       const li = document.createElement('li');
-      li.className = 'spec-item';
+      li.className = 'spec-item state-none';
       li.dataset.specId = spec.id;
+      li.id = `spec-row-${spec.id}`;
+      li.tabIndex = 0;
 
-      const checkbox = document.createElement('input');
-      checkbox.type = 'checkbox';
-      checkbox.id = `chk-${spec.id}`;
+      const box = document.createElement('div');
+      box.className = 'spec-state-box';
+      box.setAttribute('aria-hidden', 'true');
 
       const textWrap = document.createElement('div');
       textWrap.className = 'spec-text';
@@ -192,45 +276,82 @@ export class Hud {
         <div class="spec-detail">${spec.detail}</div>
       `;
 
-      const toggle = () => {
-        if (checkbox.checked) {
-          this.checkedSpecs.add(spec.id);
-          li.classList.add('checked');
-        } else {
-          this.checkedSpecs.delete(spec.id);
-          li.classList.remove('checked');
-        }
-        this.syncVerdictButtons();
+      const cycleState = () => {
+        const current = this.specStates.get(spec.id) ?? 'none';
+        const next: SpecCheckState = current === 'none' ? 'pass' : current === 'pass' ? 'fail' : 'none';
+        this.setSpecState(spec.id, next);
       };
 
-      checkbox.addEventListener('change', toggle);
-      li.addEventListener('click', (e) => {
-        if (e.target !== checkbox) {
-          checkbox.checked = !checkbox.checked;
-          toggle();
+      li.addEventListener('click', cycleState);
+      li.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          cycleState();
         }
       });
 
-      li.append(checkbox, textWrap);
+      li.append(box, textWrap);
       this.specList.appendChild(li);
     }
 
     this.syncVerdictButtons();
   }
 
-  private syncVerdictButtons(): void {
-    const count = this.checkedSpecs.size;
-    if (count === 0) {
-      this.approveBtn.disabled = false;
-      this.rejectBtn.disabled = false;
-      this.rejectLabel.textContent = '退回 RD (請勾選異常)';
-      this.verdictHint.textContent = '若以上規格全數符合，請蓋章「通過上線」。';
-    } else {
-      this.approveBtn.disabled = true;
-      this.rejectBtn.disabled = false;
-      this.rejectLabel.textContent = `退回 RD (已選 ${count} 項)`;
-      this.verdictHint.textContent = `已勾選 ${count} 項異常，請點擊「退回 RD」或取消勾選後通過。`;
+  private setSpecState(specId: string, next: SpecCheckState): void {
+    this.specStates.set(specId, next);
+    const li = this.specList.querySelector<HTMLElement>(`[data-spec-id="${specId}"]`);
+    if (!li) return;
+    li.classList.remove('state-none', 'state-pass', 'state-fail');
+    li.classList.add(`state-${next}`);
+    const box = li.querySelector<HTMLElement>('.spec-state-box');
+    if (box) {
+      box.textContent = next === 'pass' ? '✓' : next === 'fail' ? '✕' : '';
     }
+    this.syncVerdictButtons();
+  }
+
+  private getFailedSpecIds(): string[] {
+    const out: string[] = [];
+    for (const [id, st] of this.specStates) {
+      if (st === 'fail') out.push(id);
+    }
+    return out;
+  }
+
+  private syncVerdictButtons(): void {
+    let passCount = 0;
+    let failCount = 0;
+    for (const st of this.specStates.values()) {
+      if (st === 'pass') passCount += 1;
+      else if (st === 'fail') failCount += 1;
+    }
+
+    const allPassed = this.totalSpecCount > 0 && passCount === this.totalSpecCount && failCount === 0;
+    this.approveBtn.disabled = !allPassed;
+    this.rejectBtn.disabled = false;
+
+    if (failCount > 0) {
+      this.rejectLabel.textContent = `退回 RD (已標記 ${failCount} 項 ✕)`;
+      this.verdictHint.textContent = `已標記 ${failCount} 項異常 (✕)，可退回給 RD 修正。`;
+    } else if (allPassed) {
+      this.rejectLabel.textContent = '退回 RD (標記 ✕)';
+      this.verdictHint.textContent = '全數規格皆已標記 ✓，可點擊「通過上線」！';
+    } else {
+      this.rejectLabel.textContent = '退回 RD (標記 ✕)';
+      this.verdictHint.textContent = `已確認 ${passCount}/${this.totalSpecCount} 項，全部標記 ✓ 才能通過上線。`;
+    }
+  }
+
+  showStampPopup(kind: 'APPROVED' | 'REJECTED', sprintName: string, buildVersion: string): void {
+    this.stampTicketSprint.textContent = sprintName;
+    this.stampTicketBuild.textContent = buildVersion;
+    this.stampMark.textContent = kind;
+    this.stampMark.classList.toggle('is-rejected', kind === 'REJECTED');
+    this.stampPopup.hidden = false;
+  }
+
+  hideStampPopup(): void {
+    this.stampPopup.hidden = true;
   }
 
   updateStatus(kpi: number, maxKpi: number, remainingSec: number): void {
@@ -296,6 +417,7 @@ export class Hud {
     elapsedSec: number,
   ): void {
     this.hideToast();
+    this.hideStampPopup();
     this.clearTitle.textContent = `${level.sprintName} 審查通過！`;
     this.clearMessage.textContent = level.clearMessage;
     this.clearKpi.textContent = `${kpi}/${maxKpi}`;
@@ -306,12 +428,14 @@ export class Hud {
 
   showGameOver(reason: string): void {
     this.hideToast();
+    this.hideStampPopup();
     this.gameoverReason.textContent = reason;
     this.showOnlyModal(this.modalGameOver);
   }
 
   showVictory(totalRejects: number, totalMistakes: number): void {
     this.hideToast();
+    this.hideStampPopup();
     const grade = totalMistakes === 0 ? 'S (傳說 QA)' : totalMistakes <= 1 ? 'A (王牌守門員)' : totalMistakes <= 3 ? 'B (合格上線)' : 'C (驚險過關)';
     this.victoryGrade.textContent = grade;
     this.victoryRejects.textContent = `${totalRejects} 版`;

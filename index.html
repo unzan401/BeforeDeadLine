@@ -5,49 +5,46 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#101419" />
     <link rel="icon" href="data:," />
-    <title>BeforeDeadLine · 計算機 QA 審查室</title>
+    <title>BeforeDeadLine · QA 審查室</title>
   </head>
   <body>
     <main id="app">
-      <canvas id="game-canvas" aria-label="3D QA 審查桌與計算機測試機台"></canvas>
+      <!-- Pure Atmospheric 3D QA Desk Background -->
+      <canvas id="game-canvas" aria-label="3D QA 辦公桌情境背景"></canvas>
 
       <!-- Top HUD Bar -->
       <header id="hud-top" class="hud-layer" aria-live="polite">
         <div class="hud-cluster">
           <div class="hud-badge">
-            <span class="hud-label">專案進度</span>
-            <strong id="hud-sprint" class="hud-val tabular">SPRINT 1/4</strong>
+            <span class="hud-label">產品</span>
+            <strong id="hud-product" class="hud-val">計算機</strong>
           </div>
           <div class="hud-badge">
-            <span class="hud-label">送測版本</span>
+            <span class="hud-label">進度</span>
+            <strong id="hud-sprint" class="hud-val tabular">DAY 1/4</strong>
+          </div>
+          <div class="hud-badge">
+            <span class="hud-label">版本</span>
             <strong id="hud-build" class="hud-val tabular">Build v0.1</strong>
           </div>
           <div class="hud-badge">
-            <span class="hud-label">KPI 額度</span>
+            <span class="hud-label">KPI</span>
             <strong id="hud-kpi" class="hud-val kpi-hearts">♥♥♥</strong>
           </div>
           <div class="hud-badge">
-            <span class="hud-label">下班倒數</span>
+            <span class="hud-label">倒數</span>
             <strong id="hud-timer" class="hud-val tabular">02:00</strong>
           </div>
         </div>
         <div class="hud-actions">
-          <button id="btn-mute" type="button" class="icon-btn" title="切換音效" aria-label="切換音效">🔊</button>
           <button id="btn-help" type="button" class="icon-btn" title="QA 守則" aria-label="QA 守則">?</button>
-          <button id="btn-menu" type="button" class="icon-btn" title="關卡選單" aria-label="關卡選單">☰</button>
+          <button id="btn-menu" type="button" class="icon-btn" title="產品與關卡選單" aria-label="產品與關卡選單">☰</button>
         </div>
       </header>
 
-      <!-- Active Gameplay Panels -->
+      <!-- Active Gameplay Workspace -->
       <section id="qa-workspace" class="hud-layer" hidden>
-        <!-- Mobile Drawer Tabs -->
-        <div id="mobile-tabs">
-          <button type="button" class="mob-tab active" data-tab="spec">📋 規格審查單</button>
-          <button type="button" class="mob-tab" data-tab="tape">🧾 測試紙捲 <span id="mob-tape-count" class="mob-count"></span></button>
-          <button type="button" id="btn-mob-collapse" class="mob-tab-toggle" aria-label="收合面板">▼</button>
-        </div>
-
-        <!-- Left Panel: PM Spec Checklist & Stamp Verdict -->
+        <!-- Left Panel: PM Spec Checklist & Stamp Verdict (Desktop left / Mobile bottom drawer) -->
         <aside id="spec-panel" class="qa-panel">
           <div class="panel-header">
             <div>
@@ -70,25 +67,28 @@
             </div>
 
             <div class="spec-hint-bar">
-              <span>請操作中央 3D 計算機測試；發現違規項目請勾選後退件：</span>
+              <span>點擊項目切換狀態：<strong>空白</strong> → <strong class="c-pass">✓ 符合</strong> → <strong class="c-fail">✕ 異常</strong></span>
             </div>
 
             <ul id="spec-list" class="spec-list" role="group" aria-label="PM 規格項目清單"></ul>
           </div>
 
-          <div id="verdict-hint" class="verdict-hint">若以上規格全數符合，請按「通過上線」。</div>
+          <div id="verdict-hint" class="verdict-hint">請逐項檢查並標記為 ✓ 或 ✕</div>
 
           <div class="verdict-actions">
-            <button id="btn-approve" type="button" class="stamp-btn approve">
+            <button id="btn-approve" type="button" class="stamp-btn approve" disabled>
               <span class="stamp-icon">✓</span>
               <span>符合規格 · 通過上線</span>
             </button>
             <button id="btn-reject" type="button" class="stamp-btn reject">
               <span class="stamp-icon">✕</span>
-              <span id="btn-reject-label">退回 RD (請勾選異常)</span>
+              <span id="btn-reject-label">退回 RD (標記 ✕)</span>
             </button>
           </div>
         </aside>
+
+        <!-- Center: 2D App Device Sandbox -->
+        <div id="device-stage" class="device-stage" aria-label="待測產品 2D 裝置介面"></div>
 
         <!-- Right Panel: QA Test Tape & Shortcuts -->
         <aside id="tape-panel" class="qa-panel">
@@ -104,11 +104,31 @@
 
           <div class="shortcut-box">
             <div class="shortcut-title">操作方式</div>
-            <p>滑鼠 / 觸控：直接點擊 3D 計算機按鍵</p>
+            <p>滑鼠 / 觸控：直接操作中央 2D App</p>
             <p>鍵盤：<code>0-9</code> <code>+ - * / .</code> <code>Enter (=)</code> <code>Backspace (⌫)</code> <code>C / Esc (清除)</code></p>
           </div>
         </aside>
+
+        <!-- Mobile Drawer Tabs (placed at top of bottom drawer on mobile) -->
+        <div id="mobile-tabs">
+          <button type="button" class="mob-tab active" data-tab="spec">📋 審查單</button>
+          <button type="button" class="mob-tab" data-tab="tape">🧾 紙捲 <span id="mob-tape-count" class="mob-count"></span></button>
+          <button type="button" id="btn-mob-expand" class="mob-tab-expand" title="展開到最大" aria-pressed="false" aria-label="向上展開到最大">⤢</button>
+          <button type="button" id="btn-mob-collapse" class="mob-tab-toggle" aria-label="收合或展開面板">▼</button>
+        </div>
       </section>
+
+      <!-- Popup Stamp Slam Overlay (guarantees stamp feedback on both Mobile & Desktop!) -->
+      <div id="stamp-popup" class="stamp-popup" hidden aria-live="assertive">
+        <div class="stamp-ticket">
+          <div class="stamp-ticket-head">
+            <span>BEFORE DEADLINE INC.</span>
+            <span id="stamp-ticket-build">Build v0.1</span>
+          </div>
+          <div class="stamp-ticket-title" id="stamp-ticket-sprint">SPRINT 01</div>
+          <div class="stamp-mark" id="stamp-mark">APPROVED</div>
+        </div>
+      </div>
 
       <!-- Feedback Banner / Citation Slip -->
       <div id="toast-banner" class="toast-banner" hidden>
@@ -120,29 +140,31 @@
         <button id="btn-toast-close" type="button" class="mini-btn">知道了</button>
       </div>
 
-      <!-- Modal Overlays: Title / Level Clear / Game Over / Victory / Help -->
+      <!-- Modal Overlays: Title (Product List) / Level Clear / Game Over / Victory / Help -->
       <section id="modal-backdrop" class="modal-backdrop">
-        <!-- Title / Shift Select -->
+        <!-- Title & Product List -->
         <div id="modal-title" class="modal-card">
           <div class="modal-kicker">BEFORE DEADLINE INC. · QA DEPARTMENT</div>
-          <h1>計算機 QA 審查室</h1>
+          <h1>產品品質審查室</h1>
           <p class="modal-lead">
-            你剛入職這間新創 App 公司擔任唯一的 QA。PM 每次只提一點需求，而 RD <strong>「規格沒寫的絕對不做，問就是 NaN」</strong>。
-            請操作桌上的 3D 計算機實測每個送測版本：違規請勾選異常項目退件，完全符合才能蓋章上線！
+            你剛入職這間新創 App 公司擔任 QA。PM 每次只提一點需求，而 RD <strong>「規格沒寫的絕對不做，問就是 NaN」</strong>。
+            請從下方產品列表選擇要驗收的 App，實測每個送測版本並核對規格書！
           </p>
+
+          <div class="section-label">選擇待測產品 (PRODUCT LINEUP)</div>
+          <div id="product-list" class="product-list"></div>
+
+          <div class="section-label" id="level-select-label">選擇關卡 (SPRINT)</div>
+          <div class="level-select-row" id="level-select-row"></div>
+
           <div class="rule-strip">
-            <div class="rule-item"><strong>1. 實測驗收</strong><span>點擊 3D 計算機或用鍵盤測試所有邊界條件</span></div>
-            <div class="rule-item"><strong>2. 照單行事</strong><span>未寫在規格書的 NaN 不算 Bug，別錯殺 RD！</span></div>
-            <div class="rule-item"><strong>3. 守住 KPI</strong><span>放行 Bug 或錯怪 RD 都會收到 HR 警告單（3 張開除）</span></div>
+            <div class="rule-item"><strong>1. 實測 2D App</strong><span>操作測試裝置並觀察結果</span></div>
+            <div class="rule-item"><strong>2. 三段式檢查</strong><span>點 1 次 <strong>✓</strong> 符合、點 2 次 <strong>✕</strong> 異常</span></div>
+            <div class="rule-item"><strong>3. 守住 KPI</strong><span>全數 <strong>✓</strong> 才可放行；誤判收警告單</span></div>
           </div>
-          <div class="level-select-row" id="level-select-row">
-            <button type="button" class="level-chip" data-level="0">Day 1 · 1+1=2</button>
-            <button type="button" class="level-chip" data-level="1">Day 2 · 個位數加法</button>
-            <button type="button" class="level-chip" data-level="2">Day 3 · 四則與防呆</button>
-            <button type="button" class="level-chip" data-level="3">Day 4 · 壓哨終極版</button>
-          </div>
+
           <div class="modal-actions">
-            <button id="btn-start-game" type="button" class="primary-btn">開始今日審查值班 (Day 1)</button>
+            <button id="btn-start-game" type="button" class="primary-btn">開始審查值班 (Day 1)</button>
           </div>
         </div>
 
@@ -158,7 +180,7 @@
           </div>
           <div class="modal-actions">
             <button id="btn-next-level" type="button" class="primary-btn">進入下一關</button>
-            <button id="btn-clear-menu" type="button" class="secondary-btn">返回選關</button>
+            <button id="btn-clear-menu" type="button" class="secondary-btn">返回產品列表</button>
           </div>
         </div>
 
@@ -177,7 +199,7 @@
         <div id="modal-victory" class="modal-card" hidden>
           <div class="modal-kicker success">GOLD MASTER · MISSION ACCOMPLISHED</div>
           <h2>準時上架！Before DeadLine 奇蹟達成！</h2>
-          <p class="modal-lead">
+          <p id="victory-victory-lead" class="modal-lead">
             在無數個 <code>NaN</code>、<code>0.30000000000000004</code> 與深夜回歸 Bug 之中，你成功守護了公司的第一個計算機 App！
           </p>
           <div class="summary-grid">
@@ -187,7 +209,7 @@
           </div>
           <div class="modal-actions">
             <button id="btn-play-again" type="button" class="primary-btn">再玩一次 (Day 1)</button>
-            <button id="btn-victory-menu" type="button" class="secondary-btn">選擇關卡</button>
+            <button id="btn-victory-menu" type="button" class="secondary-btn">返回產品列表</button>
           </div>
         </div>
 
@@ -196,9 +218,9 @@
           <div class="modal-kicker">QA STANDARD OPERATING PROCEDURE</div>
           <h2>QA 審查守則</h2>
           <ul class="help-list">
-            <li><strong>只針對規格書檢查：</strong>如果 PM 沒寫「要能算 1+2」或「要能算減法」，計算機顯示 <code>NaN</code> 或 <code>undefined</code> 是 <strong>RD 的正常實作</strong>，不可退件！</li>
-            <li><strong>精準勾選異常項目：</strong>退回給 RD 時，必須勾選出<strong>所有且僅有</strong>真正違反規格書的項目。多選或漏選都會收到 HR 警告單。</li>
-            <li><strong>小心回歸 Bug (Regression)：</strong>RD 修好舊 Bug 後，有時會把原本正常的功能改壞，每次拿到新版請重新複測關鍵項目！</li>
+            <li><strong>三段式規格檢查：</strong>點擊規格項目 1 次標記 <strong class="c-pass">✓ 符合</strong>，點 2 次標記 <strong class="c-fail">✕ 異常</strong>，點 3 次回到未選。<strong>必須所有項目都標記 ✓ 才能通過上線</strong>。</li>
+            <li><strong>只針對規格書檢查：</strong>若 PM 沒寫的功能顯示 <code>NaN</code> 或 <code>undefined</code>，屬於 RD 的合規實作，不可標記為 ✕ 退件！</li>
+            <li><strong>手機操作提示：</strong>點擊面板右上方 <strong>⤢</strong> 可向上展開到最大閱讀完整規格；點擊 <strong>▼</strong> 可手動收合面板。</li>
           </ul>
           <div class="modal-actions">
             <button id="btn-close-help" type="button" class="primary-btn">回到審查桌</button>

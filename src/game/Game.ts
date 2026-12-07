@@ -3,15 +3,16 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MaterialLibrary } from '../assets/MaterialLibrary';
 import { Loop } from '../core/Loop';
 import { createRenderer, resizeRenderer } from '../core/Renderer';
-import { CalculatorDevice } from '../entities/CalculatorDevice';
 import { OfficeDeskKit } from '../entities/OfficeDeskKit';
 import { AudioSystem } from '../systems/AudioSystem';
 import { CameraRig } from '../systems/CameraRig';
 import { DebugTools, type DebugTuning } from '../systems/DebugTools';
 import { Hud, type TapeRecord } from '../systems/Hud';
+import { CalculatorAppView } from '../ui/CalculatorAppView';
 import { createSeededRandom } from '../utils/random';
 import { ShakeRig, TweenManager } from './FeelSystem';
-import { LEVELS, type BuildDefinition, type CalcInstance, type CalcKeyId, type LevelDefinition } from './levels';
+import type { BuildDefinition, CalcInstance, CalcKeyId, LevelDefinition } from './levels';
+import { PRODUCTS, type ProductDefinition } from './products';
 
 type GamePhase = 'title' | 'playing' | 'stamping' | 'level-clear' | 'gameover' | 'victory';
 
@@ -50,14 +51,12 @@ export class Game {
   private readonly camera = new THREE.PerspectiveCamera(44, 1, 0.1, 40);
   private readonly materials = new MaterialLibrary();
   private readonly deskKit = new OfficeDeskKit(this.materials);
-  private readonly calculator = new CalculatorDevice(this.materials);
   private readonly audio = new AudioSystem();
   private readonly cameraRig = new CameraRig(this.camera);
   private readonly tweens = new TweenManager();
   private readonly shakeRig = new ShakeRig();
-  private readonly raycaster = new THREE.Raycaster();
-  private readonly pointerNdc = new THREE.Vector2();
   private readonly hud: Hud;
+  private readonly calcApp: CalculatorAppView;
   private readonly debugTools: DebugTools;
   private readonly loop: Loop;
 
@@ -73,6 +72,7 @@ export class Game {
   private rng = createSeededRandom(42);
   private frame = 0;
   private phase: GamePhase = 'title';
+  private currentProduct: ProductDefinition = PRODUCTS[0];
   private levelIndex = 0;
   private buildIndex = 0;
   private kpi = MAX_KPI;
@@ -102,20 +102,33 @@ export class Game {
     pmrem.dispose();
 
     this.hud = new Hud({
-      onStartLevel: (idx) => this.startLevel(idx, true),
-      onSelectLevelChip: () => {},
+      onStartLevel: (productId, idx) => this.startProductLevel(productId, idx, true),
       onApprove: () => this.handleApprove(),
-      onReject: (checkedIds) => this.handleReject(checkedIds),
-      onNextLevel: () => this.startLevel(this.levelIndex + 1, false),
-      onRetryLevel: () => this.startLevel(this.levelIndex, false),
-      onRestartAll: () => this.startLevel(0, true),
+      onReject: (failedIds) => this.handleReject(failedIds),
+      onNextLevel: () => this.startProductLevel(this.currentProduct.id, this.levelIndex + 1, false),
+      onRetryLevel: () => this.startProductLevel(this.currentProduct.id, this.levelIndex, false),
+      onRestartAll: () => this.startProductLevel(this.currentProduct.id, 0, true),
       onOpenMenu: () => this.returnToTitle(),
-      onToggleMute: () => this.audio.toggleMute(),
       onClearTape: () => {
         this.activeTape = [];
         this.hud.updateTape(this.activeTape);
       },
     });
+
+    const deviceStage = document.querySelector<HTMLElement>('#device-stage');
+    if (!deviceStage) throw new Error('Missing #device-stage element.');
+    this.calcApp = new CalculatorAppView(
+      deviceStage,
+      (key) => {
+        void this.audio.unlock();
+        if (this.phase === 'playing') {
+          this.triggerCalculatorKey(key);
+        }
+      },
+      () => {
+        this.hud.handleDeviceInteraction();
+      },
+    );
 
     this.debugTools = new DebugTools(this.tuning, () => {
       this.deskKit.lampLight.intensity = this.tuning.lampIntensity;
@@ -146,11 +159,9 @@ export class Game {
     this.clearPendingTransition();
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('resize', this.handleResize);
-    this.canvas.removeEventListener('pointermove', this.onPointerMove);
-    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointermove', this.onPointerMove);
     this.audio.dispose();
     this.debugTools.dispose();
-    this.calculator.dispose();
     this.deskKit.dispose();
     this.materials.dispose();
     this.envRenderTarget.dispose();
@@ -167,26 +178,22 @@ export class Game {
     const hemi = new THREE.HemisphereLight('#c8dcf2', '#2b2019', 0.85);
     this.scene.add(hemi);
 
-    // Subtle cool monitor fill from back-right
     const monitorFill = new THREE.PointLight('#4c8fd6', 4.5, 9, 1.5);
     monitorFill.position.set(2.3, 1.5, -1.2);
     this.scene.add(monitorFill);
 
-    // Soft rim light separating calculator top silhouette from cubicle wall
     const rim = new THREE.DirectionalLight('#93c5fd', 0.9);
     rim.position.set(1.5, 3.2, -3.0);
     this.scene.add(rim);
 
+    // Pure atmospheric 3D QA desk
     this.scene.add(this.deskKit.root);
-    this.calculator.root.position.set(0.18, 0.02, 0.2);
-    this.scene.add(this.calculator.root);
   }
 
   private bindInputEvents(): void {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('resize', this.handleResize);
-    this.canvas.addEventListener('pointermove', this.onPointerMove);
-    this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
   }
 
   private readonly handleResize = (): void => {
@@ -195,42 +202,11 @@ export class Game {
     this.cameraRig.snapToDesk();
   };
 
-  private updatePointerNdc(clientX: number, clientY: number): void {
-    const rect = this.canvas.getBoundingClientRect();
-    this.pointerNdc.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    this.pointerNdc.y = -(((clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
-  }
-
-  private pickCalculatorKey(clientX: number, clientY: number): CalcKeyId | null {
-    this.updatePointerNdc(clientX, clientY);
-    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const hits = this.raycaster.intersectObjects(this.calculator.interactiveMeshes, false);
-    if (hits.length === 0) return null;
-    return (hits[0].object.userData.calcKeyId as CalcKeyId | undefined) ?? null;
-  }
-
   private readonly onPointerMove = (e: PointerEvent): void => {
-    this.updatePointerNdc(e.clientX, e.clientY);
-    this.cameraRig.setPointerParallax(this.pointerNdc.x, this.pointerNdc.y);
-
-    if (this.phase !== 'playing') {
-      this.calculator.setHoveredKey(null);
-      this.canvas.style.cursor = 'default';
-      return;
-    }
-
-    const key = this.pickCalculatorKey(e.clientX, e.clientY);
-    this.calculator.setHoveredKey(key);
-    this.canvas.style.cursor = key ? 'pointer' : 'default';
-  };
-
-  private readonly onPointerDown = (e: PointerEvent): void => {
-    void this.audio.unlock();
-    if (this.phase !== 'playing') return;
-    const key = this.pickCalculatorKey(e.clientX, e.clientY);
-    if (key) {
-      this.triggerCalculatorKey(key);
-    }
+    const rect = this.canvas.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ndcY = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+    this.cameraRig.setPointerParallax(ndcX, ndcY);
   };
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
@@ -242,6 +218,7 @@ export class Game {
     if (!mapped) return;
     e.preventDefault();
     void this.audio.unlock();
+    this.calcApp.pulseKey(mapped);
     this.triggerCalculatorKey(mapped);
   };
 
@@ -250,12 +227,10 @@ export class Game {
     const prevDisplay = this.activeCalc.getState().display;
     const nextState = this.activeCalc.press(key);
 
-    this.calculator.pressKeyVisual(key);
-    this.calculator.setScreenState(nextState);
+    this.calcApp.setScreenState(nextState);
     const pitchShift = key >= '0' && key <= '9' ? Number(key) * 0.25 : 2.5;
     this.audio.keyClick(pitchShift, nextState.isError);
 
-    // Record meaningful test tape entries (evaluations, clears, or errors)
     if (key === 'C') {
       this.recordTape('按 [C] 清除', nextState.display, nextState.isError);
       this.pendingExprStart = '';
@@ -285,7 +260,7 @@ export class Game {
   }
 
   private getCurrentLevel(): LevelDefinition {
-    return LEVELS[this.levelIndex];
+    return this.currentProduct.levels[this.levelIndex];
   }
 
   private getCurrentBuild(): BuildDefinition {
@@ -295,15 +270,16 @@ export class Game {
   private returnToTitle(): void {
     this.clearPendingTransition();
     this.phase = 'title';
-    this.calculator.setHoveredKey(null);
-    this.calculator.setVerdict('idle');
     this.deskKit.hideCitationSlip();
     this.loadPreviewBuild(0, 0);
     this.hud.showTitle();
-    this.hud.updateStatus(this.kpi, MAX_KPI, LEVELS[0].timeLimitSec);
+    this.hud.updateStatus(this.kpi, MAX_KPI, this.currentProduct.levels[0].timeLimitSec);
   }
 
-  private startLevel(levelIdx: number, resetStats: boolean): void {
+  private startProductLevel(productId: string, levelIdx: number, resetStats: boolean): void {
+    const found = PRODUCTS.find((p) => p.id === productId && p.status === 'available');
+    if (found) this.currentProduct = found;
+
     this.clearPendingTransition();
     if (resetStats) {
       this.kpi = MAX_KPI;
@@ -313,7 +289,8 @@ export class Game {
       this.kpi = MAX_KPI;
     }
 
-    this.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, levelIdx));
+    const levels = this.currentProduct.levels;
+    this.levelIndex = Math.max(0, Math.min(levels.length - 1, levelIdx));
     this.buildIndex = 0;
     this.levelElapsed = 0;
     this.levelCaughtCount = 0;
@@ -323,10 +300,10 @@ export class Game {
   }
 
   private loadPreviewBuild(levelIdx: number, buildIdx: number): void {
-    const level = LEVELS[levelIdx];
+    const level = this.currentProduct.levels[levelIdx];
     const build = level.builds[buildIdx];
     this.activeCalc = build.createCalculator();
-    this.calculator.setScreenState(this.activeCalc.getState());
+    this.calcApp.setScreenState(this.activeCalc.getState());
     this.deskKit.updateDossier({
       sprintTitle: level.sprintName,
       buildVersion: build.version,
@@ -346,8 +323,7 @@ export class Game {
     this.activeTape = [];
     this.pendingExprStart = '';
 
-    this.calculator.setVerdict('idle');
-    this.calculator.setScreenState(this.activeCalc.getState());
+    this.calcApp.setScreenState(this.activeCalc.getState());
     this.deskKit.updateDossier({
       sprintTitle: level.sprintName,
       buildVersion: build.version,
@@ -355,7 +331,7 @@ export class Game {
       stamp: null,
     });
 
-    this.hud.showGameplay(level, build, LEVELS.length);
+    this.hud.showGameplay(this.currentProduct, level, build, this.currentProduct.levels.length);
     this.hud.updateStatus(this.kpi, MAX_KPI, this.timeRemaining);
     this.hud.updateTape(this.activeTape);
     this.publishDiagnostics();
@@ -363,26 +339,19 @@ export class Game {
 
   private handleApprove(): void {
     if (this.phase !== 'playing') return;
+    const level = this.getCurrentLevel();
     const build = this.getCurrentBuild();
 
     if (build.failingSpecIds.length === 0) {
-      // Accurate APPROVE!
       this.phase = 'stamping';
-      this.calculator.setVerdict('approved');
-      this.deskKit.playStampSlam(
-        'APPROVED',
-        this.tweens,
-        () => {
-          this.triggerImpactFeel(true);
-        },
-        () => {
-          this.pendingTransitionTimer = window.setTimeout(() => {
-            this.finishCurrentLevel();
-          }, 260);
-        },
-      );
+      this.hud.showStampPopup('APPROVED', level.sprintName, build.version);
+      this.triggerImpactFeel(true);
+      this.deskKit.playStampSlam('APPROVED', this.tweens, () => {}, () => {});
+      this.pendingTransitionTimer = window.setTimeout(() => {
+        this.hud.hideStampPopup();
+        this.finishCurrentLevel();
+      }, 850);
     } else {
-      // False APPROVE -> HR Citation!
       this.issueCitation(
         '誤放行異常版本！',
         `這版其實有 Bug：${build.bugSummary}（已扣除 1 點 KPI）`,
@@ -390,22 +359,23 @@ export class Game {
     }
   }
 
-  private handleReject(checkedSpecIds: string[]): void {
+  private handleReject(failedSpecIds: string[]): void {
     if (this.phase !== 'playing') return;
-    if (checkedSpecIds.length === 0) {
+    if (failedSpecIds.length === 0) {
       this.hud.showToast(
         'citation',
         '操作提醒',
-        '請先勾選異常規格',
-        '必須在左側規格清單勾選至少 1 個違規項目，才能退回給 RD。',
-        3200,
+        '請先標記異常規格 (✕)',
+        '將違反規格的項目點擊兩次標記為 ✕，才能退回給 RD。',
+        3400,
       );
       return;
     }
 
+    const level = this.getCurrentLevel();
     const build = this.getCurrentBuild();
     const expected = new Set(build.failingSpecIds);
-    const actual = new Set(checkedSpecIds);
+    const actual = new Set(failedSpecIds);
 
     if (expected.size === 0) {
       const hint = build.outOfSpecNote ? ` ${build.outOfSpecNote}` : '';
@@ -426,34 +396,27 @@ export class Game {
     }
 
     if (missed.length === 0 && falseBlame.length === 0) {
-      // Exact REJECT!
       this.phase = 'stamping';
       this.levelCaughtCount += 1;
       this.totalRejects += 1;
-      this.calculator.setVerdict('rejected');
-      this.deskKit.playStampSlam(
-        'REJECTED',
-        this.tweens,
-        () => {
-          this.triggerImpactFeel(false);
-        },
-        () => {
-          this.hud.showToast(
-            'info',
-            '退件成功',
-            `已退回 ${build.version}`,
-            `精準抓出：${build.bugSummary} — RD 正在火速送出修正版…`,
-            4200,
-          );
-          this.pendingTransitionTimer = window.setTimeout(() => {
-            this.loadBuild(this.levelIndex, this.buildIndex + 1);
-          }, 550);
-        },
-      );
+      this.hud.showStampPopup('REJECTED', level.sprintName, build.version);
+      this.triggerImpactFeel(false);
+      this.deskKit.playStampSlam('REJECTED', this.tweens, () => {}, () => {});
+      this.pendingTransitionTimer = window.setTimeout(() => {
+        this.hud.hideStampPopup();
+        this.hud.showToast(
+          'info',
+          '退件成功',
+          `已退回 ${build.version}`,
+          `精準抓出：${build.bugSummary} — RD 正在火速送出修正版…`,
+          4200,
+        );
+        this.loadBuild(this.levelIndex, this.buildIndex + 1);
+      }, 900);
     } else {
       const parts: string[] = [];
       if (falseBlame.length > 0) parts.push(`${falseBlame.join(', ')} 其實符合規格`);
-      if (missed.length > 0) parts.push(`尚有 ${missed.length} 項異常規格未勾選`);
+      if (missed.length > 0) parts.push(`尚有 ${missed.length} 項異常規格未標記為 ✕`);
       const extra = build.outOfSpecNote ? `（${build.outOfSpecNote}）` : '';
       this.issueCitation(
         '退件項目不精準！',
@@ -483,16 +446,16 @@ export class Game {
   private triggerImpactFeel(approved: boolean): void {
     this.audio.stampSlam(approved);
     this.shakeRig.addTrauma(approved ? 0.32 : 0.36);
-    this.cameraRig.pulseZoom(0.16);
+    this.cameraRig.pulseZoom(0.14);
     if (!this.reducedMotion) {
-      this.hitstopRemaining = 0.055;
+      this.hitstopRemaining = 0.05;
     }
   }
 
   private finishCurrentLevel(): void {
     const level = this.getCurrentLevel();
     this.audio.levelClear();
-    if (this.levelIndex >= LEVELS.length - 1) {
+    if (this.levelIndex >= this.currentProduct.levels.length - 1) {
       this.phase = 'victory';
       this.hud.showVictory(this.totalRejects, this.totalMistakes);
     } else {
@@ -518,8 +481,6 @@ export class Game {
     }
 
     resizeRenderer(this.renderer, this.camera, this.tuning.maxDpr);
-
-    // Real-time tweens stay live during hitstop so stamp feel stays crisp
     this.tweens.update(this.reducedMotion ? 1 : delta);
 
     if (this.hitstopRemaining > 0) {
@@ -537,7 +498,6 @@ export class Game {
     }
 
     const animDelta = this.reducedMotion ? 0 : delta;
-    this.calculator.update(animDelta, this.reducedMotion);
     this.deskKit.update(animDelta, this.reducedMotion);
     this.cameraRig.update(delta);
     this.shakeRig.update(delta, this.camera);
@@ -558,25 +518,25 @@ export class Game {
         if (name === 'title') {
           this.returnToTitle();
         } else if (name === 'active-play') {
-          this.startLevel(0, true);
+          this.startProductLevel('calculator', 0, true);
         } else if (name === 'level-2') {
-          this.startLevel(1, true);
+          this.startProductLevel('calculator', 1, true);
         } else if (name === 'level-3') {
-          this.startLevel(2, true);
+          this.startProductLevel('calculator', 2, true);
         } else if (name === 'level-4') {
-          this.startLevel(3, true);
+          this.startProductLevel('calculator', 3, true);
         } else if (name === 'complete') {
-          this.startLevel(0, true);
+          this.startProductLevel('calculator', 0, true);
           this.levelCaughtCount = 1;
           this.phase = 'level-clear';
-          this.hud.showLevelClear(LEVELS[0], this.kpi, MAX_KPI, 1, 24);
+          this.hud.showLevelClear(this.currentProduct.levels[0], this.kpi, MAX_KPI, 1, 24);
         } else if (name === 'victory') {
-          this.startLevel(3, true);
+          this.startProductLevel('calculator', 3, true);
           this.totalRejects = 5;
           this.phase = 'victory';
           this.hud.showVictory(5, 0);
         } else if (name === 'gameover') {
-          this.startLevel(0, true);
+          this.startProductLevel('calculator', 0, true);
           this.kpi = 0;
           this.phase = 'gameover';
           this.hud.updateStatus(0, MAX_KPI, this.timeRemaining);
@@ -596,7 +556,6 @@ export class Game {
         this.cameraRig.setReducedMotion(enabled);
         this.shakeRig.setReducedMotion(enabled);
         if (enabled) {
-          this.calculator.stabilizeVisuals();
           this.deskKit.stabilizeVisuals();
         }
         this.render();

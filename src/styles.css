@@ -1,6 +1,6 @@
 :root {
   --bg: #0e1217;
-  --panel-bg: rgba(15, 19, 25, 0.88);
+  --panel-bg: rgba(15, 19, 25, 0.9);
   --panel-border: rgba(235, 224, 198, 0.2);
   --text: #f3efe4;
   --text-dim: rgba(243, 239, 228, 0.68);
@@ -48,6 +48,14 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+.c-pass {
+  color: var(--green);
+}
+
+.c-fail {
+  color: var(--red);
+}
+
 .hud-layer {
   position: absolute;
   pointer-events: none;
@@ -75,8 +83,8 @@ body,
 
 .hud-badge {
   pointer-events: auto;
-  min-width: 96px;
-  padding: 6px 11px;
+  min-width: 84px;
+  padding: 6px 10px;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: 4px;
@@ -85,7 +93,7 @@ body,
 
 .hud-label {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   color: var(--text-dim);
   letter-spacing: 0.04em;
 }
@@ -93,7 +101,7 @@ body,
 .hud-val {
   display: block;
   margin-top: 1px;
-  font-size: 0.96rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--text);
 }
@@ -132,16 +140,17 @@ body,
 }
 
 /* ==========================================================================
-   Main QA Workspace Panels (Desktop Left + Right, unobstructed center!)
+   Main QA Workspace: Left Spec | Center 2D Device | Right Tape
    ========================================================================== */
 #qa-workspace {
   top: calc(max(12px, env(safe-area-inset-top)) + 60px);
   left: max(14px, env(safe-area-inset-left));
   right: max(14px, env(safe-area-inset-right));
   bottom: max(14px, env(safe-area-inset-bottom));
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: clamp(295px, 27vw, 375px) 1fr clamp(210px, 19vw, 270px);
   align-items: stretch;
+  gap: 14px;
 }
 
 .qa-panel {
@@ -156,16 +165,14 @@ body,
 }
 
 #spec-panel {
-  width: clamp(295px, 27vw, 375px);
   max-height: 100%;
   padding: 12px 14px;
-  gap: 9px;
+  gap: 8px;
 }
 
 #tape-panel {
-  width: clamp(220px, 19vw, 276px);
   align-self: flex-start;
-  max-height: 76%;
+  max-height: 78%;
   padding: 12px;
   gap: 8px;
 }
@@ -257,9 +264,10 @@ body,
   gap: 9px;
   padding: 8px 9px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
+  user-select: none;
   transition: background 0.12s ease, border-color 0.12s ease;
 }
 
@@ -267,18 +275,42 @@ body,
   background: rgba(255, 255, 255, 0.08);
 }
 
-.spec-item.checked {
-  background: rgba(235, 87, 77, 0.16);
-  border-color: rgba(235, 87, 77, 0.72);
+.spec-item.state-pass {
+  background: rgba(50, 196, 125, 0.14);
+  border-color: rgba(50, 196, 125, 0.68);
 }
 
-.spec-item input[type='checkbox'] {
-  margin: 3px 0 0;
-  width: 17px;
-  height: 17px;
-  accent-color: var(--red);
-  cursor: pointer;
+.spec-item.state-fail {
+  background: rgba(235, 87, 77, 0.16);
+  border-color: rgba(235, 87, 77, 0.75);
+}
+
+.spec-state-box {
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  font-weight: 900;
   flex-shrink: 0;
+  color: transparent;
+}
+
+.spec-item.state-pass .spec-state-box {
+  background: var(--green);
+  border-color: #86efac;
+  color: #082015;
+}
+
+.spec-item.state-fail .spec-state-box {
+  background: var(--red);
+  border-color: #fca5a5;
+  color: #ffffff;
 }
 
 .spec-text {
@@ -320,6 +352,7 @@ body,
   display: grid;
   grid-template-columns: 1fr;
   gap: 7px;
+  flex-shrink: 0;
 }
 
 .stamp-btn {
@@ -346,7 +379,7 @@ body,
 }
 
 .stamp-btn:disabled {
-  opacity: 0.42;
+  opacity: 0.36;
   cursor: not-allowed;
 }
 
@@ -360,6 +393,200 @@ body,
   background: #a52e27;
   border-color: #f87171;
   color: #ffffff;
+}
+
+/* ==========================================================================
+   Center 2D Device Sandbox (App UI is pure 2D, floating over 3D QA Desk!)
+   ========================================================================== */
+.device-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  min-height: 0;
+}
+
+.device-bezel {
+  pointer-events: auto;
+  width: min(100%, 340px);
+  padding: 10px 12px 12px;
+  border-radius: 22px;
+  background: linear-gradient(165deg, #252b35 0%, #161a21 100%);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 24px 55px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.device-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 0.05em;
+}
+
+.device-cam {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0b0e14;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.calc-app {
+  background: #11161d;
+  border-radius: 14px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.calc-screen {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #0d1c19;
+  border: 1.5px solid rgba(110, 231, 183, 0.3);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.calc-screen.is-error {
+  background: #241013;
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+.calc-screen-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: Consolas, monospace;
+  font-size: 0.68rem;
+  color: #6ee7b7;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(110, 231, 183, 0.18);
+}
+
+.calc-screen.is-error .calc-screen-meta {
+  color: #fca5a5;
+  border-bottom-color: rgba(248, 113, 113, 0.25);
+}
+
+.calc-expr {
+  margin-top: 6px;
+  text-align: right;
+  font-family: Consolas, monospace;
+  font-size: 0.86rem;
+  color: rgba(167, 243, 208, 0.78);
+  min-height: 1.15em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-screen.is-error .calc-expr {
+  color: #fca5a5;
+}
+
+.calc-display {
+  margin-top: 2px;
+  text-align: right;
+  font-family: Consolas, monospace;
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ecfdf5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-display.len-med {
+  font-size: 1.55rem;
+}
+
+.calc-display.len-long {
+  font-size: 1.12rem;
+}
+
+.calc-screen.is-error .calc-display {
+  color: #ff6b6b;
+}
+
+.calc-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.calc-key {
+  min-height: 46px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom-width: 3px;
+  font-size: 1.18rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.06s ease, filter 0.1s ease;
+}
+
+.calc-key:hover {
+  filter: brightness(1.1);
+}
+
+.calc-key:active,
+.calc-key.is-pressed {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  filter: brightness(1.18);
+}
+
+.calc-key.role-num {
+  background: #e9e4d9;
+  border-color: #b5ae9f;
+  color: #161b22;
+}
+
+.calc-key.role-fn {
+  background: #374151;
+  border-color: #1f2937;
+  color: #f8fafc;
+}
+
+.calc-key.role-op {
+  background: #c25e0a;
+  border-color: #7c3706;
+  color: #ffffff;
+}
+
+.calc-key.role-eq {
+  background: #168049;
+  border-color: #0e532f;
+  color: #ffffff;
+}
+
+.calc-key.role-danger {
+  background: #be2b24;
+  border-color: #7f1d1d;
+  color: #ffffff;
+}
+
+.device-homebar {
+  width: 96px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.25);
 }
 
 /* ==========================================================================
@@ -442,6 +669,99 @@ body,
 }
 
 /* ==========================================================================
+   Popup Stamp Overlay (Works on Desktop & Mobile!)
+   ========================================================================== */
+.stamp-popup {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 11, 16, 0.42);
+  pointer-events: none;
+}
+
+.stamp-ticket {
+  position: relative;
+  width: min(84vw, 310px);
+  padding: 20px 22px 26px;
+  border-radius: 6px;
+  background: #f2ecdc;
+  color: #1f2937;
+  border: 2px solid #9ca3af;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  text-align: center;
+}
+
+.stamp-ticket-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #4b5563;
+  border-bottom: 1px solid rgba(31, 41, 55, 0.22);
+  padding-bottom: 6px;
+}
+
+.stamp-ticket-title {
+  margin-top: 12px;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.stamp-mark {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 8px 22px;
+  font-size: 1.9rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border: 5px solid #16a34a;
+  color: #16a34a;
+  border-radius: 6px;
+  transform: rotate(-8deg) scale(1);
+  animation: stamp-slam 0.24s cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+}
+
+.stamp-mark.is-rejected {
+  border-color: #dc2626;
+  color: #dc2626;
+  transform: rotate(7deg) scale(1);
+  animation: stamp-slam-reject 0.24s cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+}
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(2.4);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+
+@keyframes stamp-slam-reject {
+  0% {
+    opacity: 0;
+    transform: rotate(15deg) scale(2.4);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(7deg) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(7deg) scale(1);
+  }
+}
+
+/* ==========================================================================
    Toast / Citation Banner
    ========================================================================== */
 .toast-banner {
@@ -499,7 +819,7 @@ body,
 }
 
 /* ==========================================================================
-   Modals
+   Modals (Product Lineup, Clear, Game Over, Victory, Help)
    ========================================================================== */
 .modal-backdrop {
   position: absolute;
@@ -514,10 +834,10 @@ body,
 }
 
 .modal-card {
-  width: min(94vw, 600px);
+  width: min(94vw, 620px);
   max-height: 90vh;
   overflow-y: auto;
-  padding: 22px 24px;
+  padding: 20px 22px;
   border-radius: 8px;
   background: #131820;
   border: 1px solid rgba(245, 186, 73, 0.35);
@@ -542,26 +862,100 @@ body,
 .modal-card h1,
 .modal-card h2 {
   margin: 6px 0 10px;
-  font-size: 1.48rem;
+  font-size: 1.44rem;
   font-weight: 900;
 }
 
 .modal-lead {
-  margin: 0 0 14px;
-  font-size: 0.9rem;
-  line-height: 1.55;
+  margin: 0 0 12px;
+  font-size: 0.88rem;
+  line-height: 1.52;
   color: rgba(243, 239, 228, 0.86);
+}
+
+.section-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+  margin: 10px 0 6px;
+}
+
+.product-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.product-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.product-card.active {
+  border-color: var(--amber);
+  background: rgba(245, 186, 73, 0.14);
+}
+
+.product-card.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.product-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.product-icon {
+  font-size: 1.25rem;
+}
+
+.product-status {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(50, 196, 125, 0.18);
+  color: var(--green);
+}
+
+.product-card.disabled .product-status {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-dim);
+}
+
+.product-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.product-desc {
+  font-size: 0.71rem;
+  line-height: 1.35;
+  color: var(--text-dim);
 }
 
 .rule-strip {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .rule-item {
-  padding: 9px 10px;
+  padding: 8px 9px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -569,13 +963,13 @@ body,
 
 .rule-item strong {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--amber);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .rule-item span {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   line-height: 1.35;
   color: var(--text-dim);
 }
@@ -584,17 +978,17 @@ body,
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .level-chip {
-  min-height: 42px;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 7px 10px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   text-align: left;
@@ -680,7 +1074,7 @@ body,
 }
 
 /* ==========================================================================
-   Mobile Drawer Layout (keeps top 55% clear for 3D calculator!)
+   Mobile Responsive Layout (2D App upper half + auto-shrink bottom drawer)
    ========================================================================== */
 #mobile-tabs {
   display: none;
@@ -691,7 +1085,7 @@ body,
     top: max(6px, env(safe-area-inset-top));
     left: max(8px, env(safe-area-inset-left));
     right: max(8px, env(safe-area-inset-right));
-    gap: 6px;
+    gap: 5px;
     align-items: center;
   }
 
@@ -705,19 +1099,22 @@ body,
   .hud-badge {
     min-width: 0;
     flex: 1 1 auto;
-    padding: 4px 6px;
+    padding: 3px 5px;
+  }
+
+  /* Hide redundant product badge on narrow mobile so Day/Build/KPI/Timer never truncate */
+  .hud-badge:first-child {
+    display: none;
   }
 
   .hud-label {
-    font-size: 0.54rem;
+    font-size: 0.52rem;
     white-space: nowrap;
   }
 
   .hud-val {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .hud-actions {
@@ -726,37 +1123,88 @@ body,
   }
 
   .icon-btn {
-    min-width: 34px;
-    height: 34px;
-    font-size: 0.88rem;
+    min-width: 32px;
+    height: 32px;
+    font-size: 0.85rem;
   }
 
   #qa-workspace {
-    top: auto;
+    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
     left: max(8px, env(safe-area-inset-left));
     right: max(8px, env(safe-area-inset-right));
     bottom: max(8px, env(safe-area-inset-bottom));
+    display: flex;
     flex-direction: column;
-    justify-content: flex-end;
-    max-height: 45vh;
+    justify-content: space-between;
+    gap: 6px;
   }
 
+  /* 2D Tablet sits comfortably in upper area */
+  #device-stage {
+    order: 1;
+    flex: 1;
+    min-height: 0;
+    align-items: flex-start;
+    padding-top: 2px;
+  }
+
+  .device-bezel {
+    width: min(100%, 306px);
+    padding: 6px 8px 7px;
+    border-radius: 16px;
+    gap: 4px;
+  }
+
+  .calc-app {
+    padding: 7px;
+    gap: 6px;
+  }
+
+  .calc-screen {
+    padding: 5px 8px;
+  }
+
+  .calc-display {
+    font-size: 1.45rem;
+  }
+
+  .calc-keypad {
+    gap: 5px;
+  }
+
+  .calc-key {
+    min-height: 33px;
+    font-size: 0.96rem;
+  }
+
+  /* Bottom Drawer sits cleanly below all 5 rows of the 2D device */
   #mobile-tabs {
+    order: 2;
     pointer-events: auto;
     display: flex;
-    gap: 6px;
-    margin-bottom: 4px;
+    gap: 5px;
+    margin-bottom: -4px;
+  }
+
+  #spec-panel,
+  #tape-panel {
+    order: 3;
+    width: 100%;
+    padding: 7px 10px;
+    gap: 5px;
+    max-height: 33vh;
   }
 
   .mob-tab,
+  .mob-tab-expand,
   .mob-tab-toggle {
-    min-height: 38px;
-    padding: 6px 12px;
-    border-radius: 4px 4px 0 0;
+    min-height: 36px;
+    padding: 5px 10px;
+    border-radius: 5px 5px 0 0;
     border: 1px solid var(--panel-border);
     background: var(--panel-bg);
     color: var(--text-dim);
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 800;
   }
 
@@ -765,27 +1213,45 @@ body,
     border-color: var(--amber);
   }
 
+  .mob-tab-expand.is-expanded {
+    color: #111418;
+    background: var(--amber);
+    border-color: var(--amber);
+  }
+
   .mob-count {
     color: var(--green);
     font-weight: 900;
   }
 
-  .mob-tab-toggle {
+  .mob-tab-expand {
     margin-left: auto;
-    min-width: 40px;
+    min-width: 36px;
     color: var(--text);
   }
 
-  #spec-panel,
-  #tape-panel {
-    width: 100%;
-    padding: 9px 10px;
-    gap: 6px;
-    max-height: calc(45vh - 44px);
+  .mob-tab-toggle {
+    min-width: 36px;
+    color: var(--text);
+  }
+
+  /* Maximize spec/tape drawer to full height on mobile */
+  #qa-workspace.mob-expanded {
+    justify-content: flex-start;
+  }
+
+  #qa-workspace.mob-expanded #device-stage {
+    display: none;
+  }
+
+  #qa-workspace.mob-expanded #spec-panel,
+  #qa-workspace.mob-expanded #tape-panel {
+    flex: 1;
+    max-height: none;
   }
 
   #spec-panel .panel-header {
-    padding-bottom: 5px;
+    padding-bottom: 4px;
   }
 
   #spec-panel .panel-eyebrow {
@@ -793,7 +1259,7 @@ body,
   }
 
   #spec-panel h2 {
-    font-size: 0.9rem;
+    font-size: 0.88rem;
   }
 
   .slack-msg {
@@ -803,7 +1269,7 @@ body,
   }
 
   .spec-item {
-    padding: 7px 8px;
+    padding: 6px 8px;
   }
 
   .verdict-hint {
@@ -826,16 +1292,16 @@ body,
   .verdict-actions {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
-    flex-shrink: 0;
   }
 
   .stamp-btn {
-    min-height: 44px;
+    min-height: 42px;
     padding: 6px 8px;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     gap: 5px;
   }
 
+  .product-list,
   .rule-strip,
   .level-select-row,
   .summary-grid {
